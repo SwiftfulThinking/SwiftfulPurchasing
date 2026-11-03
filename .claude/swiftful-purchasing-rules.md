@@ -125,7 +125,7 @@ public struct PurchasedEntitlement: Codable, Sendable {
 }
 
 public enum EntitlementOwnershipOption: Codable, Sendable {
-    case purchased, familyShared, unknown
+    case purchased, familyShared, assigned, unknown
 }
 
 // Array extensions
