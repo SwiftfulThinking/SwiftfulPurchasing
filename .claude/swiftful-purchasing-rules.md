@@ -62,6 +62,11 @@ public protocol PurchaseService: Sendable {
 }
 ```
 
+**Product pricing**: `AnyProduct` has optional `price: Decimal?`, `currencyCode: String?` and
+`freeTrialPeriod: ProductPeriod?` (value + unit, `.days` for day/week). Use `pricePerMonth` and
+`formattedPrice(_:)` for "$5.00/mo" and savings copy — never parse `priceString`. `freeTrialPeriod` says the
+product HAS a trial; `checkTrialEligibility(productId:)` says whether THIS user can still redeem it.
+
 **Fresh entitlement check**: `entitlements` is kept current by a listener, but call
 `getEntitlements(behavior: .alwaysFetch)` as a safety check where a stale value would cost a sale (e.g. on
 every paywall appear). It bypasses service caches and, unlike `restorePurchase()`, never prompts App Store sign-in.

@@ -14,10 +14,22 @@ public extension AnyProduct {
             title: product.displayName,
             subtitle: product.description,
             priceString: product.displayPrice,
-            productDuration: ProductDurationOption(unit: product.subscription?.subscriptionPeriod.unit)
+            productDuration: ProductDurationOption(unit: product.subscription?.subscriptionPeriod.unit),
+            price: product.price,
+            currencyCode: product.priceFormatStyle.currencyCode,
+            freeTrialPeriod: ProductPeriod(freeTrialOffer: product.subscription?.introductoryOffer)
         )
     }
 
+}
+
+extension ProductPeriod {
+
+    init?(freeTrialOffer offer: Product.SubscriptionOffer?) {
+        guard let offer, offer.paymentMode == .freeTrial,
+              let unit = ProductDurationOption(unit: offer.period.unit) else { return nil }
+        self.init(value: offer.period.value, unit: unit)
+    }
 }
 
 extension ProductDurationOption {

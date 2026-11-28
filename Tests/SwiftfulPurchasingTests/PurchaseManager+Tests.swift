@@ -158,3 +158,25 @@ struct PurchaseManagerCurrentUserTests {
         #expect(cached.count == purchaseManager.entitlements.count)
     }
 }
+
+struct AnyProductPricingTests {
+
+    @Test("pricePerMonth spreads a yearly price over 12 months and formats in its currency")
+    func testPricePerMonth() {
+        let yearly = AnyProduct(id: "y", title: "Yearly", subtitle: "", priceString: "$59.99", productDuration: .year, price: Decimal(string: "59.99"), currencyCode: "USD")
+        #expect(yearly.pricePerMonth.flatMap { yearly.formattedPrice($0, locale: Locale(identifier: "en_US")) } == "$5.00")
+    }
+
+    @Test("Products without a numeric price have no per-month price")
+    func testPricePerMonthMissing() {
+        let product = AnyProduct(id: "m", title: "Monthly", subtitle: "", priceString: "$8.99", productDuration: .month)
+        #expect(product.pricePerMonth == nil)
+    }
+
+    @Test("ProductPeriod converts fixed-length units to days")
+    func testProductPeriodDays() {
+        #expect(ProductPeriod(value: 7, unit: .day).days == 7)
+        #expect(ProductPeriod(value: 1, unit: .week).days == 7)
+        #expect(ProductPeriod(value: 1, unit: .month).days == nil)
+    }
+}

@@ -150,6 +150,17 @@ let entitlements = try await purchaseManager.purchaseProduct(productId: "product
 let entitlements = try await purchaseManager.restorePurchase()
 ```
 
+### Product pricing
+
+`AnyProduct` carries the numeric `price`, `currencyCode` and the product's `freeTrialPeriod` (when its
+introductory offer is a free trial), so paywalls can show per-month prices and savings:
+
+```swift
+let perMonth = yearly.pricePerMonth.flatMap { yearly.formattedPrice($0) }   // "$5.00"
+let trialDays = yearly.freeTrialPeriod?.days                                // 7
+let canUseTrial = try await purchaseManager.checkTrialEligibility(productId: yearly.id)
+```
+
 ### Get entitlements
 
 `entitlements` is kept up to date by a transaction listener. To fetch on demand, pick a behavior:
