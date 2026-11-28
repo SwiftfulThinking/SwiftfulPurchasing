@@ -77,6 +77,7 @@ You can create your own `PurchaseService` by conforming to the protocol:
 public protocol PurchaseService: Sendable {
     func getProducts(productIds: [String]) async throws -> [AnyProduct]
     func getUserEntitlements() async throws -> [PurchasedEntitlement]
+    func getUserEntitlements(forceRefresh: Bool) async throws -> [PurchasedEntitlement] // default: calls getUserEntitlements()
     func purchaseProduct(productId: String) async throws -> [PurchasedEntitlement]
     func checkTrialEligibility(productId: String) async throws -> Bool
     func restorePurchase() async throws -> [PurchasedEntitlement]
@@ -147,6 +148,16 @@ let entitlements = try await purchaseManager.purchaseProduct(productId: "product
 
 ```swift
 let entitlements = try await purchaseManager.restorePurchase()
+```
+
+### Get entitlements
+
+`entitlements` is kept up to date by a transaction listener. To fetch on demand, pick a behavior:
+
+```swift
+try await purchaseManager.getEntitlements(behavior: .cached)        // in-memory, no service call
+try await purchaseManager.getEntitlements(behavior: .cachedOrFetch) // service may use its cache
+try await purchaseManager.getEntitlements(behavior: .alwaysFetch)   // force a backend fetch (e.g. on paywall appear)
 ```
 
 ### Check trial eligibility

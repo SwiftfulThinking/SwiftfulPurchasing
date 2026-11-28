@@ -104,6 +104,28 @@ public class PurchaseManager {
         }
     }
 
+    /// Get the user's entitlements and update `entitlements`.
+    /// - `.cached`: the in-memory value, no service call.
+    /// - `.cachedOrFetch`: ask the service (it may use its own fresh cache).
+    /// - `.alwaysFetch`: force a backend fetch — use as a safety check when the value may be stale,
+    ///   e.g. every time a paywall appears. Unlike `restorePurchase()`, never prompts App Store sign-in.
+    @discardableResult
+    public func getEntitlements(behavior: EntitlementFetchBehavior = .cachedOrFetch) async throws -> [PurchasedEntitlement] {
+        guard behavior != .cached else { return entitlements }
+
+        logger?.trackEvent(event: Event.getEntitlementsStart(behavior: behavior))
+
+        do {
+            let entitlements = try await service.getUserEntitlements(forceRefresh: behavior == .alwaysFetch)
+            updateActiveEntitlements(entitlements: entitlements)
+            logger?.trackEvent(event: Event.getEntitlementsSuccess(behavior: behavior, entitlements: entitlements))
+            return self.entitlements
+        } catch {
+            logger?.trackEvent(event: Event.getEntitlementsFail(behavior: behavior, error: error))
+            throw error
+        }
+    }
+
     /// Log in to PurchaseService. Optionally include attributes for user profile.
     @discardableResult
     public func logIn(userId: String, userAttributes: PurchaseProfileAttributes? = nil) async throws -> [PurchasedEntitlement] {
@@ -167,6 +189,9 @@ extension PurchaseManager {
         case restorePurchaseStart
         case restorePurchaseSuccess(entitlements: [PurchasedEntitlement])
         case restorePurchaseFail(error: Error)
+        case getEntitlementsStart(behavior: EntitlementFetchBehavior)
+        case getEntitlementsSuccess(behavior: EntitlementFetchBehavior, entitlements: [PurchasedEntitlement])
+        case getEntitlementsFail(behavior: EntitlementFetchBehavior, error: Error)
         case getProductsStart
         case getProductsSuccess(products: [AnyProduct])
         case getProductsFail(error: Error)
@@ -185,6 +210,9 @@ extension PurchaseManager {
             case .restorePurchaseStart: return      "Purchasing_Restore_Start"
             case .restorePurchaseSuccess: return    "Purchasing_Restore_Success"
             case .restorePurchaseFail: return       "Purchasing_Restore_Fail"
+            case .getEntitlementsStart: return      "Purchasing_GetEntitlements_Start"
+            case .getEntitlementsSuccess: return    "Purchasing_GetEntitlements_Success"
+            case .getEntitlementsFail: return       "Purchasing_GetEntitlements_Fail"
             case .getProductsStart: return          "Purchasing_GetProducts_Start"
             case .getProductsSuccess: return        "Purchasing_GetProducts_Success"
             case .getProductsFail: return           "Purchasing_GetProducts_Fail"
@@ -203,6 +231,12 @@ extension PurchaseManager {
                 return ["product_id": productId]
             case .loginFail(error: let error), .purchaseFail(error: let error), .restorePurchaseFail(error: let error), .getProductsFail(error: let error), .logOutFail(error: let error):
                 return error.eventParameters
+            case .getEntitlementsStart(behavior: let behavior):
+                return behavior.eventParameters
+            case .getEntitlementsSuccess(behavior: let behavior, entitlements: let entitlements):
+                return entitlements.eventParameters.merging(behavior.eventParameters) { $1 }
+            case .getEntitlementsFail(behavior: let behavior, error: let error):
+                return error.eventParameters.merging(behavior.eventParameters) { $1 }
             default:
                 return nil
             }
@@ -210,7 +244,7 @@ extension PurchaseManager {
 
         var type: PurchaseLogType {
             switch self {
-            case .loginFail, .purchaseFail, .restorePurchaseFail, .getProductsFail, .logOutFail:
+            case .loginFail, .purchaseFail, .restorePurchaseFail, .getProductsFail, .logOutFail, .getEntitlementsFail:
                 return .severe
             default:
                 return .info

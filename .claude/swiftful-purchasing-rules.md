@@ -35,13 +35,14 @@ purchaseManager.getProducts(productIds: [String])    // async throws -> [AnyProd
 purchaseManager.purchaseProduct(productId: String)   // async throws -> [PurchasedEntitlement]
 purchaseManager.restorePurchase()                    // async throws -> [PurchasedEntitlement]
 purchaseManager.checkTrialEligibility(productId:)    // async throws -> Bool
+purchaseManager.getEntitlements(behavior:)           // async throws -> [PurchasedEntitlement]; .cached / .cachedOrFetch / .alwaysFetch
 
 purchaseManager.logIn(userId: String, userAttributes: PurchaseProfileAttributes? = nil)  // async throws -> [PurchasedEntitlement]
 purchaseManager.updateProfileAttributes(attributes: PurchaseProfileAttributes)           // async throws
 purchaseManager.logOut()                             // async throws
 ```
 
-**IMPORTANT**: `purchaseProduct`, `restorePurchase`, and `logIn` all return `[PurchasedEntitlement]` and are marked `@discardableResult`.
+**IMPORTANT**: `purchaseProduct`, `restorePurchase`, `getEntitlements`, and `logIn` all return `[PurchasedEntitlement]` and are marked `@discardableResult`.
 
 ### PurchaseService Protocol
 
@@ -49,6 +50,7 @@ purchaseManager.logOut()                             // async throws
 public protocol PurchaseService: Sendable {
     func getProducts(productIds: [String]) async throws -> [AnyProduct]
     func getUserEntitlements() async throws -> [PurchasedEntitlement]
+    func getUserEntitlements(forceRefresh: Bool) async throws -> [PurchasedEntitlement]  // default impl calls getUserEntitlements()
     func purchaseProduct(productId: String) async throws -> [PurchasedEntitlement]
     func checkTrialEligibility(productId: String) async throws -> Bool
     func restorePurchase() async throws -> [PurchasedEntitlement]
@@ -59,6 +61,10 @@ public protocol PurchaseService: Sendable {
     func logOut() async throws
 }
 ```
+
+**Fresh entitlement check**: `entitlements` is kept current by a listener, but call
+`getEntitlements(behavior: .alwaysFetch)` as a safety check where a stale value would cost a sale (e.g. on
+every paywall appear). It bypasses service caches and, unlike `restorePurchase()`, never prompts App Store sign-in.
 
 **IMPORTANT**: before `logIn(userId:)` as an *anonymous* auth user, compare `currentUserId` with the last real
 account's uid (`authManager.lastRealAccountUid`). If they match, skip the login — otherwise the subscription

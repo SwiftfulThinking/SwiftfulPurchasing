@@ -127,4 +127,34 @@ struct PurchaseManagerCurrentUserTests {
         try await purchaseManager.logOut()
         #expect(purchaseManager.currentUserId == nil)
     }
+
+    @Test("getEntitlements(.alwaysFetch) fetches from the service and updates entitlements")
+    func testGetEntitlementsAlwaysFetch() async throws {
+        let entitlement = PurchasedEntitlement(
+            id: "com.example.product",
+            productId: "com.example.product",
+            expirationDate: nil,
+            isActive: true,
+            originalPurchaseDate: Date(),
+            latestPurchaseDate: Date(),
+            ownershipType: .purchased,
+            isSandbox: false,
+            isVerified: true
+        )
+        let purchaseManager = PurchaseManager(service: MockPurchaseService(activeEntitlements: [entitlement]))
+
+        let fetched = try await purchaseManager.getEntitlements(behavior: .alwaysFetch)
+
+        #expect(fetched.hasActiveEntitlement)
+        #expect(purchaseManager.entitlements.hasActiveEntitlement)
+    }
+
+    @Test("getEntitlements(.cached) returns the in-memory entitlements")
+    func testGetEntitlementsCached() async throws {
+        let purchaseManager = PurchaseManager(service: MockPurchaseService(activeEntitlements: []))
+
+        let cached = try await purchaseManager.getEntitlements(behavior: .cached)
+
+        #expect(cached.count == purchaseManager.entitlements.count)
+    }
 }
