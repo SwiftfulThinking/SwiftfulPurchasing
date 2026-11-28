@@ -79,7 +79,8 @@ public class PurchaseManager {
             updateActiveEntitlements(entitlements: entitlements)
             return entitlements
         } catch {
-            logger?.trackEvent(event: Event.purchaseFail(error: error))
+            // A cancelled purchase sheet is a user choice, not a failure.
+            logger?.trackEvent(event: error.isPurchaseCancelled ? Event.purchaseCancelled(productId: productId) : Event.purchaseFail(error: error))
             throw error
         }
     }
@@ -186,6 +187,7 @@ extension PurchaseManager {
         case purchaseStart(productId: String)
         case purchaseSuccess(entitlements: [PurchasedEntitlement])
         case purchaseFail(error: Error)
+        case purchaseCancelled(productId: String)
         case restorePurchaseStart
         case restorePurchaseSuccess(entitlements: [PurchasedEntitlement])
         case restorePurchaseFail(error: Error)
@@ -207,6 +209,7 @@ extension PurchaseManager {
             case .purchaseStart: return             "Purchasing_Purchase_Start"
             case .purchaseSuccess: return           "Purchasing_Purchase_Success"
             case .purchaseFail: return              "Purchasing_Purchase_Fail"
+            case .purchaseCancelled: return         "Purchasing_Purchase_Cancelled"
             case .restorePurchaseStart: return      "Purchasing_Restore_Start"
             case .restorePurchaseSuccess: return    "Purchasing_Restore_Success"
             case .restorePurchaseFail: return       "Purchasing_Restore_Fail"
@@ -227,7 +230,7 @@ extension PurchaseManager {
                 return entitlements.eventParameters
             case .getProductsSuccess(products: let products):
                 return products.eventParameters
-            case .purchaseStart(productId: let productId):
+            case .purchaseStart(productId: let productId), .purchaseCancelled(productId: let productId):
                 return ["product_id": productId]
             case .loginFail(error: let error), .purchaseFail(error: let error), .restorePurchaseFail(error: let error), .getProductsFail(error: let error), .logOutFail(error: let error):
                 return error.eventParameters

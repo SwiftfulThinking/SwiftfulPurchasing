@@ -67,6 +67,9 @@ public protocol PurchaseService: Sendable {
 `formattedPrice(_:)` for "$5.00/mo" and savings copy — never parse `priceString`. `freeTrialPeriod` says the
 product HAS a trial; `checkTrialEligibility(productId:)` says whether THIS user can still redeem it.
 
+**Cancelled purchases**: every service throws `PurchaseError.userCancelled` when the user dismisses the purchase
+sheet. Check `error.isPurchaseCancelled` and skip the error alert.
+
 **Fresh entitlement check**: `entitlements` is kept current by a listener, but call
 `getEntitlements(behavior: .alwaysFetch)` as a safety check where a stale value would cost a sale (e.g. on
 every paywall appear). It bypasses service caches and, unlike `restorePurchase()`, never prompts App Store sign-in.
@@ -360,9 +363,13 @@ PurchaseManager logs these events internally when a logger is provided:
 | `Purchasing_Purchase_Start` | .info | Purchase begins |
 | `Purchasing_Purchase_Success` | .info | Purchase succeeds |
 | `Purchasing_Purchase_Fail` | .severe | Purchase fails |
+| `Purchasing_Purchase_Cancelled` | .info | User dismissed the purchase sheet (`PurchaseError.userCancelled`) |
 | `Purchasing_Restore_Start` | .info | Restore begins |
 | `Purchasing_Restore_Success` | .info | Restore succeeds |
 | `Purchasing_Restore_Fail` | .severe | Restore fails |
+| `Purchasing_GetEntitlements_Start` | .info | getEntitlements(behavior:) begins (not for `.cached`) |
+| `Purchasing_GetEntitlements_Success` | .info | getEntitlements succeeds |
+| `Purchasing_GetEntitlements_Fail` | .severe | getEntitlements fails |
 | `Purchasing_GetProducts_Start` | .info | Get products begins |
 | `Purchasing_GetProducts_Success` | .info | Get products succeeds |
 | `Purchasing_GetProducts_Fail` | .severe | Get products fails |
@@ -497,6 +504,9 @@ class PaywallPresenter {
                 if entitlements.hasActiveEntitlement {
                     router.dismissScreen()
                 }
+            } catch where error.isPurchaseCancelled {
+                // User closed the App Store sheet — not an error, no alert.
+                interactor.trackEvent(event: Event.purchaseCancelled(product: product))
             } catch {
                 interactor.trackEvent(event: Event.purchaseFail(error: error))
             }

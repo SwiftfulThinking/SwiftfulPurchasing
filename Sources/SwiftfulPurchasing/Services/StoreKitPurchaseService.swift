@@ -15,7 +15,6 @@ public struct StoreKitPurchaseService: PurchaseService {
 
     enum Error: LocalizedError {
         case productNotFound
-        case userCancelledPurchase
         case failedToPurchase
     }
 
@@ -53,7 +52,7 @@ public struct StoreKitPurchaseService: PurchaseService {
 
                 return try await getUserEntitlements()
             case .userCancelled:
-                throw Error.userCancelledPurchase
+                throw PurchaseError.userCancelled
             default:
                 throw Error.failedToPurchase
             }
